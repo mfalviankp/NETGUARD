@@ -28,8 +28,6 @@ engine = create_engine(
 )
 
 
-# Enable SQLite foreign key enforcement
-
 @event.listens_for(engine, "connect")
 def enable_foreign_keys(connection, _record):
 
@@ -49,8 +47,6 @@ SessionLocal = sessionmaker(
 )
 
 
-# Initialize database and register all models
-
 def init_db():
 
     from app.models import (
@@ -59,6 +55,7 @@ def init_db():
         traffic_flow,
         incident,
         foundation,
+        traffic_capture_import,
     )
 
     DATA_DIR.mkdir(
@@ -77,8 +74,6 @@ def init_db():
         )
 
 
-# Database session dependency
-
 def get_db():
 
     db = SessionLocal()
@@ -89,8 +84,6 @@ def get_db():
     finally:
         db.close()
 
-
-# Database health check
 
 def check_database():
 

@@ -6,14 +6,12 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
-# Database
 from app.database.session import (
     init_db,
     check_database,
     engine,
 )
 
-# API Routers
 from app.api.assets import router as assets_router
 from app.api.security_events import router as security_events_router
 from app.api.traffic_flows import router as traffic_flows_router
@@ -21,20 +19,14 @@ from app.api.incidents import router as incidents_router
 from app.api.network import router as network_router
 from app.api.foundation import router as foundation_router
 from app.api.bandwidth import router as bandwidth_router
+from app.api.connections import router as connections_router
+from app.api.traffic_history import router as traffic_history_router
 
-
-# ==========================================================
-# APPLICATION CONFIGURATION
-# ==========================================================
 
 logger = logging.getLogger("uvicorn.error")
 
 VERSION = "0.3.0"
 
-
-# ==========================================================
-# APPLICATION LIFESPAN
-# ==========================================================
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -58,10 +50,6 @@ async def lifespan(app: FastAPI):
         )
 
 
-# ==========================================================
-# FASTAPI INITIALIZATION
-# ==========================================================
-
 app = FastAPI(
     title="NETGUARD API",
 
@@ -76,9 +64,7 @@ app = FastAPI(
 )
 
 
-# ==========================================================
-# REGISTER API ROUTERS
-# ==========================================================
+# Register all API routers
 
 app.include_router(assets_router)
 
@@ -92,53 +78,37 @@ app.include_router(network_router)
 
 app.include_router(foundation_router)
 
-# Stage 4.2 - Bandwidth Monitoring
 app.include_router(bandwidth_router)
 
+app.include_router(connections_router)
 
-# ==========================================================
-# ROOT ENDPOINT
-# ==========================================================
+app.include_router(traffic_history_router)
+
 
 @app.get("/", tags=["System"])
 def root():
 
     return {
         "application": "NETGUARD",
-
         "version": VERSION,
-
         "status": "running",
-
         "message": "Welcome to NETGUARD API",
     }
 
-
-# ==========================================================
-# BACKEND HEALTH CHECK
-# ==========================================================
 
 @app.get("/api/health", tags=["System"])
 def health_check():
 
     return {
         "status": "healthy",
-
         "service": "NETGUARD Backend",
-
         "version": VERSION,
-
         "environment": "development",
-
         "timestamp": datetime.now(
             timezone.utc
         ).isoformat(),
     }
 
-
-# ==========================================================
-# DATABASE HEALTH CHECK
-# ==========================================================
 
 @app.get(
     "/api/database/health",
@@ -157,13 +127,9 @@ def database_health():
 
         return {
             "status": "healthy",
-
             "database": "SQLite",
-
             "database_name": "netguard.db",
-
             "connection": "connected",
-
             "timestamp": datetime.now(
                 timezone.utc
             ).isoformat(),
@@ -181,10 +147,6 @@ def database_health():
         ) from exc
 
 
-# ==========================================================
-# SYSTEM INFORMATION
-# ==========================================================
-
 @app.get(
     "/api/system/info",
     tags=["System"],
@@ -193,34 +155,32 @@ def system_info():
 
     return {
         "application": "NETGUARD",
-
         "version": VERSION,
 
         "modules": {
+            "network_discovery":
+                "ready_lab_only",
 
-            # Stage 3
-            "network_discovery": "ready_lab_only",
+            "traffic_monitoring":
+                "traffic_history_api_ready",
 
-            # Stage 4
-            "traffic_monitoring": "bandwidth_api_ready",
+            "intrusion_detection":
+                "not_initialized",
 
-            # Stage 5
-            "intrusion_detection": "not_initialized",
+            "anomaly_detection":
+                "not_initialized",
 
-            # Stage 6
-            "anomaly_detection": "not_initialized",
+            "event_correlation":
+                "not_initialized",
 
-            # Stage 7
-            "event_correlation": "not_initialized",
+            "incident_management":
+                "ready",
 
-            # Stage 2 & 8
-            "incident_management": "ready",
+            "threat_intelligence":
+                "indicator_api_ready",
 
-            # Stage 2 & 12
-            "threat_intelligence": "indicator_api_ready",
-
-            # Stage 2 & 10
-            "firewall_response": "api_ready_dry_run",
+            "firewall_response":
+                "api_ready_dry_run",
         },
 
         "response_mode": "dry_run",
