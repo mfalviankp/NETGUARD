@@ -21,6 +21,8 @@ from app.api.foundation import router as foundation_router
 from app.api.bandwidth import router as bandwidth_router
 from app.api.connections import router as connections_router
 from app.api.traffic_history import router as traffic_history_router
+from app.api.traffic_stream import router as traffic_stream_router
+from app.collectors.telemetry_hub import TelemetryHub
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -33,21 +35,21 @@ async def lifespan(app: FastAPI):
 
     init_db()
 
-    logger.info(
-        "NETGUARD database initialized successfully"
+    app.state.traffic_telemetry = TelemetryHub(
+        interval_seconds=2.0
     )
 
-    try:
+    logger.info("NETGUARD backend initialized")
 
+    try:
         yield
 
     finally:
+        await app.state.traffic_telemetry.stop()
 
         engine.dispose()
 
-        logger.info(
-            "NETGUARD database connection closed"
-        )
+        logger.info("NETGUARD backend stopped")
 
 
 app = FastAPI(
@@ -83,6 +85,7 @@ app.include_router(bandwidth_router)
 app.include_router(connections_router)
 
 app.include_router(traffic_history_router)
+app.include_router(traffic_stream_router)
 
 
 @app.get("/", tags=["System"])
