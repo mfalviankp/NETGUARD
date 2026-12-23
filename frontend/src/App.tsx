@@ -8,6 +8,7 @@ import Incidents from './components/Incidents'
 import './App.css'
 
 const TrafficMonitor = lazy(() => import('./components/TrafficMonitor'))
+const ThreatDetection = lazy(() => import('./components/ThreatDetection'))
 
 const navigation = [
   { name: 'Overview', icon: LayoutDashboard }, { name: 'Network Assets', icon: Network },
@@ -57,19 +58,19 @@ function App() {
       <div className="nav-label">WORKSPACE</div>
       <nav className="navigation">{navigation.map(item => {
         const Icon = item.icon
-        const enabled = ['Overview', 'Network Assets', 'Traffic Monitor', 'Incidents'].includes(item.name)
+        const enabled = ['Overview', 'Network Assets', 'Traffic Monitor', 'Threat Detection', 'Incidents'].includes(item.name)
         return <button key={item.name} className={'nav-item ' + (view === item.name ? 'active' : '')} disabled={!enabled} onClick={() => setView(item.name)} aria-current={view === item.name ? 'page' : undefined} aria-label={item.name} title={enabled ? item.name : 'Coming soon'}><Icon size={19} /><span>{item.name}</span></button>
       })}</nav>
       <div className="sidebar-footer"><span>NETGUARD v{health?.version ?? '0.1.0'}</span><small>Development Edition</small></div>
     </aside>
     <main className="main-content">
       <header className="header"><div><h2>{view === 'Overview' ? 'Security Overview' : view}</h2><p>Network security and threat monitoring platform</p></div><div className={'connection-status ' + status}><span className="status-dot" />{status === 'online' ? 'Backend Online' : status === 'connecting' ? 'Connecting' : 'Backend Offline'}</div></header>
-      {view === 'Network Assets' ? <NetworkAssets /> : view === 'Incidents' ? <Incidents /> : view === 'Traffic Monitor' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading traffic monitor...</p></section>}><TrafficMonitor /></Suspense> : <>
+      {view === 'Network Assets' ? <NetworkAssets /> : view === 'Incidents' ? <Incidents /> : view === 'Threat Detection' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading threat detection...</p></section>}><ThreatDetection /></Suspense> : view === 'Traffic Monitor' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading traffic monitor...</p></section>}><TrafficMonitor /></Suspense> : <>
         <section className="welcome-banner"><div><span className="eyebrow">SECURITY OPERATIONS CENTER</span><h2>Welcome to NETGUARD</h2><p>Monitor, detect, investigate, and respond to network security threats.</p></div><ShieldCheck size={85} /></section>
         <section className="stats-grid">
           <article className="stat-card"><div className="stat-heading"><span>Backend Status</span><Server size={21} /></div><h2 className={status === 'online' ? 'green' : ''}>{status === 'online' ? 'Healthy' : status === 'connecting' ? 'Checking' : 'Offline'}</h2><p>FastAPI service</p></article>
           <article className="stat-card"><div className="stat-heading"><span>Network Assets</span><Network size={21} /></div><h2>{counts?.assets ?? '—'}</h2><p>Saved inventory · lab and manual records</p></article>
-          <article className="stat-card"><div className="stat-heading"><span>Recorded Events</span><ShieldAlert size={21} /></div><h2>{counts?.events ?? '—'}</h2><p>{counts ? counts.incidents + ' active incidents · IDS not initialized' : 'Event data unavailable'}</p></article>
+          <article className="stat-card"><div className="stat-heading"><span>Recorded Events</span><ShieldAlert size={21} /></div><h2>{counts?.events ?? '—'}</h2><p>{counts ? counts.incidents + ' active incidents · Offline IDS available' : 'Event data unavailable'}</p></article>
           <article className="stat-card"><div className="stat-heading"><span>Response Mode</span><Lock size={21} /></div><h2 className="yellow">{system?.response_mode === 'dry_run' ? 'Dry Run' : system?.response_mode ?? 'Unknown'}</h2><p>Firewall not initialized</p></article>
         </section>
         <section className="panel"><div className="panel-header"><div><h3>Security Modules</h3><p>NETGUARD component readiness</p></div><Activity size={22} /></div>{!modules.length ? <p className="empty-state">Module information is unavailable.</p> : <div className="module-grid">{modules.map(([name, moduleStatus]) => <div className="module-card" key={name}><div className="module-icon"><CircleAlert size={22} /></div><div className="module-info"><h4>{name.replaceAll('_', ' ')}</h4><span>{moduleStatus.replaceAll('_', ' ')}</span></div><span className="module-indicator" /></div>)}</div>}</section>
@@ -80,5 +81,6 @@ function App() {
   </div>
 }
 export default App
+
 
 

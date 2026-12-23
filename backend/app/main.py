@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -165,10 +165,10 @@ def system_info():
                 "ready_lab_only",
 
             "traffic_monitoring":
-                "traffic_history_api_ready",
+                "real_time_monitoring_ready",
 
             "intrusion_detection":
-                "not_initialized",
+                "suricata_offline_ingestion_ready",
 
             "anomaly_detection":
                 "not_initialized",
