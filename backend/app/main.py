@@ -23,6 +23,7 @@ from app.api.connections import router as connections_router
 from app.api.traffic_history import router as traffic_history_router
 from app.api.traffic_stream import router as traffic_stream_router
 from app.api.anomalies import router as anomalies_router
+from app.api.correlation import router as correlation_router
 from app.collectors.telemetry_hub import TelemetryHub
 
 
@@ -88,6 +89,7 @@ app.include_router(connections_router)
 app.include_router(traffic_history_router)
 app.include_router(traffic_stream_router)
 app.include_router(anomalies_router)
+app.include_router(correlation_router)
 
 
 @app.get("/", tags=["System"])

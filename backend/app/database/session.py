@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import URL
@@ -58,6 +58,7 @@ def init_db():
         traffic_capture_import,
         suricata_import,
         behavioral_anomaly,
+        correlation,
     )
 
     DATA_DIR.mkdir(
