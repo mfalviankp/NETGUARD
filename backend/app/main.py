@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -22,6 +22,7 @@ from app.api.bandwidth import router as bandwidth_router
 from app.api.connections import router as connections_router
 from app.api.traffic_history import router as traffic_history_router
 from app.api.traffic_stream import router as traffic_stream_router
+from app.api.anomalies import router as anomalies_router
 from app.collectors.telemetry_hub import TelemetryHub
 
 
@@ -86,6 +87,7 @@ app.include_router(connections_router)
 
 app.include_router(traffic_history_router)
 app.include_router(traffic_stream_router)
+app.include_router(anomalies_router)
 
 
 @app.get("/", tags=["System"])
@@ -171,7 +173,7 @@ def system_info():
                 "suricata_offline_ingestion_ready",
 
             "anomaly_detection":
-                "not_initialized",
+                "behavioral_offline_analysis_ready",
 
             "event_correlation":
                 "not_initialized",

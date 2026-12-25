@@ -57,6 +57,7 @@ def init_db():
         foundation,
         traffic_capture_import,
         suricata_import,
+        behavioral_anomaly,
     )
 
     DATA_DIR.mkdir(

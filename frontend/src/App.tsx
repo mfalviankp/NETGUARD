@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ShieldCheck, LayoutDashboard, Network, Activity, ShieldAlert, FolderSearch, Waypoints, Globe, Settings, Server, CircleAlert, Lock, FileText } from 'lucide-react'
 import api, { getHealth, getSystemInfo } from './services/api'
 import type { HealthResponse, SystemInfo } from './services/api'
@@ -9,10 +9,12 @@ import './App.css'
 
 const TrafficMonitor = lazy(() => import('./components/TrafficMonitor'))
 const ThreatDetection = lazy(() => import('./components/ThreatDetection'))
+const AnomalyDetection = lazy(() => import('./components/AnomalyDetection'))
 
 const navigation = [
   { name: 'Overview', icon: LayoutDashboard }, { name: 'Network Assets', icon: Network },
   { name: 'Traffic Monitor', icon: Activity }, { name: 'Threat Detection', icon: ShieldAlert },
+  { name: 'Anomaly Detection', icon: CircleAlert },
   { name: 'Incidents', icon: FolderSearch }, { name: 'Network Topology', icon: Waypoints },
   { name: 'Threat Intelligence', icon: Globe }, { name: 'Firewall', icon: Lock },
   { name: 'Reports', icon: FileText }, { name: 'Settings', icon: Settings },
@@ -58,14 +60,14 @@ function App() {
       <div className="nav-label">WORKSPACE</div>
       <nav className="navigation">{navigation.map(item => {
         const Icon = item.icon
-        const enabled = ['Overview', 'Network Assets', 'Traffic Monitor', 'Threat Detection', 'Incidents'].includes(item.name)
+        const enabled = ['Overview', 'Network Assets', 'Traffic Monitor', 'Threat Detection', 'Anomaly Detection', 'Incidents'].includes(item.name)
         return <button key={item.name} className={'nav-item ' + (view === item.name ? 'active' : '')} disabled={!enabled} onClick={() => setView(item.name)} aria-current={view === item.name ? 'page' : undefined} aria-label={item.name} title={enabled ? item.name : 'Coming soon'}><Icon size={19} /><span>{item.name}</span></button>
       })}</nav>
       <div className="sidebar-footer"><span>NETGUARD v{health?.version ?? '0.1.0'}</span><small>Development Edition</small></div>
     </aside>
     <main className="main-content">
       <header className="header"><div><h2>{view === 'Overview' ? 'Security Overview' : view}</h2><p>Network security and threat monitoring platform</p></div><div className={'connection-status ' + status}><span className="status-dot" />{status === 'online' ? 'Backend Online' : status === 'connecting' ? 'Connecting' : 'Backend Offline'}</div></header>
-      {view === 'Network Assets' ? <NetworkAssets /> : view === 'Incidents' ? <Incidents /> : view === 'Threat Detection' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading threat detection...</p></section>}><ThreatDetection /></Suspense> : view === 'Traffic Monitor' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading traffic monitor...</p></section>}><TrafficMonitor /></Suspense> : <>
+      {view === 'Network Assets' ? <NetworkAssets /> : view === 'Incidents' ? <Incidents /> : view === 'Threat Detection' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading threat detection...</p></section>}><ThreatDetection /></Suspense> : view === 'Anomaly Detection' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading anomaly detection...</p></section>}><AnomalyDetection /></Suspense> : view === 'Traffic Monitor' ? <Suspense fallback={<section className='panel'><p className='empty-state'>Loading traffic monitor...</p></section>}><TrafficMonitor /></Suspense> : <>
         <section className="welcome-banner"><div><span className="eyebrow">SECURITY OPERATIONS CENTER</span><h2>Welcome to NETGUARD</h2><p>Monitor, detect, investigate, and respond to network security threats.</p></div><ShieldCheck size={85} /></section>
         <section className="stats-grid">
           <article className="stat-card"><div className="stat-heading"><span>Backend Status</span><Server size={21} /></div><h2 className={status === 'online' ? 'green' : ''}>{status === 'online' ? 'Healthy' : status === 'connecting' ? 'Checking' : 'Offline'}</h2><p>FastAPI service</p></article>
