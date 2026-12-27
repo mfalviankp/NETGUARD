@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
 import {
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 
 import api from '../services/api'
+
+import CorrelationAnalysis from './CorrelationAnalysis'
 
 import './EventCorrelation.css'
 
@@ -403,6 +405,14 @@ export default function EventCorrelation() {
           ))}
         </div>
       </section>
+
+      <CorrelationAnalysis
+        onSaved={() => {
+          setOffset(0)
+          setSelected(null)
+          setRevision(value => value + 1)
+        }}
+      />
 
       <section className="corr-panel">
 
