@@ -180,7 +180,7 @@ def system_info():
                 "behavioral_offline_analysis_ready",
 
             "event_correlation":
-                "not_initialized",
+                "offline_correlation_and_risk_scoring_ready",
 
             "incident_management":
                 "ready",
