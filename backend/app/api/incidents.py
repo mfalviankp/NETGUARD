@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -9,6 +7,27 @@ from app.models.incident import Incident
 from app.models.security_event import SecurityEvent
 from app.schemas.incident import IncidentCreate, IncidentResponse, IncidentStatus, IncidentStatusUpdate
 from app.schemas.security_event import Severity, SecurityEventResponse
+
+from sqlalchemy.exc import (
+    OperationalError,
+    SQLAlchemyError,
+)
+
+from app.models.incident_lifecycle import (
+    IncidentStatusHistory,
+)
+
+from app.incidents.lifecycle import (
+    CLOSED_STATUSES,
+    IncidentLifecycleError,
+    get_allowed_transitions,
+    transition_incident,
+)
+
+from app.schemas.incident_lifecycle import (
+    IncidentLifecycleResponse,
+    IncidentStatusHistoryPage,
+)
 
 router = APIRouter(prefix="/api/incidents", tags=["Incidents"])
 
@@ -84,14 +103,171 @@ def create_incident(data: IncidentCreate, db: Session = Depends(get_db)):
     return incident
 
 
-@router.patch("/{incident_id}/status", response_model=IncidentResponse)
-def update_incident_status(incident_id: int, data: IncidentStatusUpdate, db: Session = Depends(get_db)):
-    incident = require_incident(db, incident_id)
-    if incident.status != data.status:
-        now = datetime.now(timezone.utc)
-        incident.status = data.status
-        incident.updated_at = now
-        incident.resolved_at = now if data.status in {"resolved", "false_positive"} else None
-        db.commit()
-        db.refresh(incident)
-    return incident
+@router.patch(
+    "/{incident_id}/status",
+    response_model=IncidentResponse,
+)
+def update_incident_status(
+    incident_id: int,
+    data: IncidentStatusUpdate,
+    db: Session = Depends(get_db),
+):
+
+    try:
+
+        result = transition_incident(
+            db,
+            incident_id=incident_id,
+            target_status=data.status,
+            expected_status=data.expected_status,
+            reason=data.reason,
+        )
+
+        payload = IncidentResponse.model_validate(
+            result.incident
+        )
+
+        if result.changed:
+
+            db.commit()
+
+        return payload
+
+    except IncidentLifecycleError as exc:
+
+        db.rollback()
+
+        if exc.code == "not_found":
+
+            status_code = 404
+
+        elif exc.code in {
+            "invalid_status",
+            "invalid_reason",
+            "reason_required",
+        }:
+
+            status_code = 422
+
+        else:
+
+            status_code = 409
+
+        raise HTTPException(
+            status_code=status_code,
+            detail={
+                "code": exc.code,
+                "message": str(exc),
+            },
+        ) from exc
+
+    except OperationalError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=503,
+            detail="Incident database is temporarily unavailable.",
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Incident lifecycle transaction failed.",
+        ) from exc
+
+
+@router.get(
+    "/{incident_id}/lifecycle",
+    response_model=IncidentLifecycleResponse,
+)
+def get_incident_lifecycle(
+    incident_id: int,
+    db: Session = Depends(get_db),
+):
+
+    incident = require_incident(
+        db,
+        incident_id,
+    )
+
+    allowed = get_allowed_transitions(
+        incident.status
+    )
+
+    return {
+        "incident_id": incident.id,
+        "status": incident.status,
+        "updated_at": incident.updated_at,
+        "resolved_at": incident.resolved_at,
+        "allowed_transitions": [
+            {
+                "target_status": target,
+                "reason_required": (
+                    target in CLOSED_STATUSES
+                    or incident.status in CLOSED_STATUSES
+                ),
+            }
+            for target in allowed
+        ],
+    }
+
+
+@router.get(
+    "/{incident_id}/status-history",
+    response_model=IncidentStatusHistoryPage,
+)
+def get_incident_status_history(
+    incident_id: int,
+    offset: int = Query(
+        default=0,
+        ge=0,
+    ),
+    limit: int = Query(
+        default=50,
+        ge=1,
+        le=200,
+    ),
+    db: Session = Depends(get_db),
+):
+
+    require_incident(
+        db,
+        incident_id,
+    )
+
+    condition = (
+        IncidentStatusHistory.incident_id
+        == incident_id
+    )
+
+    total = db.scalar(
+        select(func.count())
+        .select_from(IncidentStatusHistory)
+        .where(condition)
+    ) or 0
+
+    statement = (
+        select(IncidentStatusHistory)
+        .where(condition)
+        .order_by(
+            IncidentStatusHistory.created_at.desc(),
+            IncidentStatusHistory.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+    )
+
+    items = db.scalars(
+        statement
+    ).all()
+
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "items": items,
+    }

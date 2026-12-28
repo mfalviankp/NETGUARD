@@ -62,9 +62,9 @@ class FoundationTests(unittest.TestCase):
     def test_status_lifecycle(self):
         url = "/api/incidents/" + str(self.incident().json()["id"]) + "/status"
         self.assertEqual(self.client.patch(url, json={"status": "investigating"}).json()["status"], "investigating")
-        self.assertIsNotNone(self.client.patch(url, json={"status": "resolved"}).json()["resolved_at"])
+        self.assertIsNotNone(self.client.patch(url, json={"status": "resolved", "reason": "Laboratory investigation completed."}).json()["resolved_at"])
         self.assertEqual(self.client.get("/api/incidents/summary").json()["active_incidents"], 0)
-        self.assertIsNone(self.client.patch(url, json={"status": "open"}).json()["resolved_at"])
+        self.assertIsNone(self.client.patch(url, json={"status": "open", "reason": "Additional laboratory evidence requires review."}).json()["resolved_at"])
         self.assertEqual(self.client.patch(url, json={"status": "invalid"}).status_code, 422)
 
     def test_filter_pagination_and_404(self):

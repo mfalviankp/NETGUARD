@@ -29,8 +29,19 @@ class IncidentCreate(BaseModel):
 
 
 class IncidentStatusUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+    )
+
     status: IncidentStatus
+
+    expected_status: IncidentStatus | None = None
+
+    reason: str | None = Field(
+        default=None,
+        max_length=1000,
+    )
 
 
 class IncidentResponse(BaseModel):
