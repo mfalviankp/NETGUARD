@@ -14,6 +14,7 @@ import {
 import api from '../services/api'
 
 import CorrelationAnalysis from './CorrelationAnalysis'
+import RecommendationIncidentAction from './RecommendationIncidentAction'
 
 import './EventCorrelation.css'
 
@@ -63,6 +64,8 @@ interface Recommendation {
   recommendation_id: string
   recommendation_type: string
   review_status: string
+  linked_incident_id: number | null
+  linked_snapshot_id: string | null
   risk_score: number
   risk_level: RiskLevel
   is_test_data: boolean
@@ -785,6 +788,21 @@ export default function EventCorrelation() {
                           <li key={index}>{action}</li>
                         ))}
                     </ul>
+
+                    <RecommendationIncidentAction
+                      key={detail.snapshot_id}
+                      snapshotId={detail.snapshot_id}
+                      isLatestSaved={detail.is_latest_saved}
+                      reviewStatus={detail.recommendation.review_status}
+                      linkedIncidentId={detail.recommendation.linked_incident_id}
+                      linkedSnapshotId={detail.recommendation.linked_snapshot_id}
+                      title={detail.recommendation.details.title}
+                      riskScore={detail.recommendation.risk_score}
+                      isTestData={detail.recommendation.is_test_data}
+                      onRefresh={() => {
+                        setRevision(value => value + 1)
+                      }}
+                    />
 
                   </>
                 ) : (
