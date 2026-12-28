@@ -59,6 +59,7 @@ def init_db():
         suricata_import,
         behavioral_anomaly,
         correlation,
+        incident_correlation,
     )
 
     DATA_DIR.mkdir(
