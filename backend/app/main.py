@@ -16,6 +16,7 @@ from app.api.assets import router as assets_router
 from app.api.security_events import router as security_events_router
 from app.api.traffic_flows import router as traffic_flows_router
 from app.api.incidents import router as incidents_router
+from app.api.incident_creation import router as incident_creation_router
 from app.api.network import router as network_router
 from app.api.foundation import router as foundation_router
 from app.api.bandwidth import router as bandwidth_router
@@ -78,6 +79,7 @@ app.include_router(security_events_router)
 app.include_router(traffic_flows_router)
 
 app.include_router(incidents_router)
+app.include_router(incident_creation_router)
 
 app.include_router(network_router)
 

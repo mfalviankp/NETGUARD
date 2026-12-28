@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timezone
+from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, field_serializer
@@ -70,6 +70,8 @@ class RecommendationHistoryItem(BaseModel):
     is_test_data: bool
     created_at: datetime
     is_latest_saved: bool
+    linked_incident_id: int | None = None
+    linked_snapshot_id: str | None = None
     details: dict
 
     @field_serializer("created_at")

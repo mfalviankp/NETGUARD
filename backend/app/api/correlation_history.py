@@ -1,4 +1,4 @@
-﻿from fastapi import (
+from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
@@ -8,7 +8,7 @@
 
 from pydantic import IPvAnyAddress
 
-from sqlalchemy import select, func
+from sqlalchemy import case, select, func
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -17,6 +17,8 @@ from app.models.correlation import (
     CorrelationRecord,
     IncidentRecommendationRecord,
 )
+
+from app.models.incident_correlation import IncidentCorrelationLink
 
 from app.schemas.correlation import CorrelationSource
 
@@ -110,7 +112,7 @@ def group_item(record, is_latest):
     }
 
 
-def recommendation_item(recommendation, group, is_latest):
+def recommendation_item(recommendation, group, is_latest, link=None):
 
     return {
         "correlation_snapshot_id": (
@@ -118,7 +120,21 @@ def recommendation_item(recommendation, group, is_latest):
         ),
         "recommendation_id": recommendation.recommendation_id,
         "recommendation_type": recommendation.recommendation_type,
-        "review_status": recommendation.review_status,
+        "review_status": (
+            "incident_linked"
+            if link is not None
+            else recommendation.review_status
+        ),
+        "linked_incident_id": (
+            link.incident_id
+            if link is not None
+            else None
+        ),
+        "linked_snapshot_id": (
+            link.correlation_snapshot_id
+            if link is not None
+            else None
+        ),
         "source": group.source,
         "source_ip": group.source_ip,
         "risk_score": recommendation.risk_score,
@@ -226,10 +242,18 @@ def get_correlation_summary(
         .select_from(IncidentRecommendationRecord)
     ) or 0
 
+    effective_review_status = case(
+        (
+            IncidentCorrelationLink.incident_id.is_not(None),
+            "incident_linked",
+        ),
+        else_=IncidentRecommendationRecord.review_status,
+    )
+
     recommendation_statement = (
         select(
             IncidentRecommendationRecord.is_test_data,
-            IncidentRecommendationRecord.review_status,
+            effective_review_status,
             func.count(),
         )
         .select_from(IncidentRecommendationRecord)
@@ -238,10 +262,15 @@ def get_correlation_summary(
             IncidentRecommendationRecord.correlation_snapshot_id
             == CorrelationRecord.snapshot_id,
         )
+        .outerjoin(
+            IncidentCorrelationLink,
+            IncidentCorrelationLink.correlation_fingerprint
+            == CorrelationRecord.fingerprint,
+        )
         .where(latest_snapshot_condition())
         .group_by(
             IncidentRecommendationRecord.is_test_data,
-            IncidentRecommendationRecord.review_status,
+            effective_review_status,
         )
     )
 
@@ -308,6 +337,14 @@ def get_correlation_detail(
         snapshot_id,
     )
 
+    link = db.scalar(
+        select(IncidentCorrelationLink)
+        .where(
+            IncidentCorrelationLink.correlation_fingerprint
+            == record.fingerprint
+        )
+    )
+
     return {
         **group_item(record, is_latest),
         "details": record.details,
@@ -316,6 +353,7 @@ def get_correlation_detail(
                 recommendation,
                 record,
                 is_latest,
+                link,
             )
             if recommendation is not None
             else None
@@ -356,6 +394,11 @@ def get_recommendations(
             IncidentRecommendationRecord.correlation_snapshot_id
             == CorrelationRecord.snapshot_id,
         )
+        .outerjoin(
+            IncidentCorrelationLink,
+            IncidentCorrelationLink.correlation_fingerprint
+            == CorrelationRecord.fingerprint,
+        )
         .where(*conditions)
     )
 
@@ -364,11 +407,17 @@ def get_recommendations(
             IncidentRecommendationRecord,
             CorrelationRecord,
             latest_snapshot_condition().label("is_latest"),
+            IncidentCorrelationLink,
         )
         .join(
             CorrelationRecord,
             IncidentRecommendationRecord.correlation_snapshot_id
             == CorrelationRecord.snapshot_id,
+        )
+        .outerjoin(
+            IncidentCorrelationLink,
+            IncidentCorrelationLink.correlation_fingerprint
+            == CorrelationRecord.fingerprint,
         )
         .where(*conditions)
         .order_by(
@@ -387,7 +436,7 @@ def get_recommendations(
         "limit": limit,
         "latest_only": latest_only,
         "items": [
-            recommendation_item(recommendation, group, is_latest)
-            for recommendation, group, is_latest in records
+            recommendation_item(recommendation, group, is_latest, link)
+            for recommendation, group, is_latest, link in records
         ],
     }
