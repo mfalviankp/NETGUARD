@@ -60,6 +60,7 @@ def init_db():
         behavioral_anomaly,
         correlation,
         incident_correlation,
+        incident_lifecycle,
     )
 
     DATA_DIR.mkdir(
