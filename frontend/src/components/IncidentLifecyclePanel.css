@@ -1,0 +1,276 @@
+﻿.ilp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ilp-panel h3,
+.ilp-panel h4 {
+  color: #e9f0fa;
+  margin: 0;
+  font-weight: 600;
+}
+
+.ilp-panel h4 {
+  font-size: 16px;
+}
+
+.ilp-header,
+.ilp-footer,
+.ilp-history-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.ilp-header p,
+.ilp-muted {
+  color: #94a8bf;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ilp-header p {
+  margin: 6px 0 0;
+}
+
+.ilp-info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ilp-info {
+  background: #0d1723;
+  border: 1px solid #263747;
+  border-radius: 9px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ilp-info > span:first-child {
+  color: #94a8bf;
+  font-size: 13px;
+}
+
+.ilp-info strong {
+  font-size: 14px;
+  color: #e9f0fa;
+}
+
+.ilp-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ilp-open {
+  background: #112c3c;
+  color: #38bdf8;
+}
+
+.ilp-investigating {
+  background: #392b15;
+  color: #fbbf24;
+}
+
+.ilp-resolved {
+  background: #143b2e;
+  color: #34d399;
+}
+
+.ilp-false_positive {
+  background: #27323e;
+  color: #a0aec0;
+}
+
+.ilp-form {
+  background: #0d1723;
+  border: 1px solid #263747;
+  padding: 22px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ilp-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #a0b4ca;
+  font-size: 14px;
+}
+
+.ilp-form select,
+.ilp-form textarea {
+  background: #121c2a;
+  color: #e5eefb;
+  border: 1px solid #34465a;
+  border-radius: 8px;
+  padding: 13px;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  width: 100%;
+}
+
+.ilp-form textarea {
+  resize: vertical;
+}
+
+.ilp-form select:focus,
+.ilp-form textarea:focus {
+  outline: 1px solid #38bdf8;
+}
+
+.ilp-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ilp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0d1723;
+  color: #dce8f6;
+  border: 1px solid #34465a;
+  border-radius: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.ilp-button:hover:not(:disabled) {
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.ilp-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ilp-primary {
+  background: #075985;
+  border-color: #0e82b7;
+  color: #e5f4ff;
+}
+
+.ilp-primary:hover:not(:disabled) {
+  background: #036993;
+  color: #ffffff;
+}
+
+.ilp-error,
+.ilp-warning {
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ilp-error {
+  color: #fca5a5;
+  background: #291b24;
+  border: 1px solid #65303b;
+}
+
+.ilp-warning {
+  color: #fbbf24;
+  background: #292719;
+  border: 1px solid #5d5127;
+}
+
+.ilp-history {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 22px;
+  border-top: 1px solid #263747;
+}
+
+.ilp-history h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ilp-history h4 svg {
+  color: #38bdf8;
+}
+
+.ilp-history-item {
+  background: #0d1723;
+  border: 1px solid #263747;
+  border-left: 3px solid #0e82b7;
+  border-radius: 9px;
+  padding: 18px;
+}
+
+.ilp-history-item > strong {
+  display: block;
+  text-transform: capitalize;
+  margin-top: 16px;
+  font-size: 14px;
+  color: #e9f0fa;
+}
+
+.ilp-history-item p {
+  color: #bacadb;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ilp-history-item small {
+  color: #8298b1;
+  font-size: 12px;
+}
+
+.ilp-transition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ilp-empty {
+  text-align: center;
+  color: #94a8bf;
+  font-size: 13px;
+  padding: 30px 0;
+}
+
+.ilp-table-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .ilp-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ilp-header,
+  .ilp-footer,
+  .ilp-history-heading {
+    flex-wrap: wrap;
+  }
+}

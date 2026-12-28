@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api'
+import IncidentLifecyclePanel from './IncidentLifecyclePanel'
 import './NetworkPanels.css'
 
 type IncidentStatus = 'open' | 'investigating' | 'resolved' | 'false_positive'
@@ -24,6 +25,7 @@ export default function Incidents() {
   const [risk, setRisk] = useState(0)
   const [selected, setSelected] = useState<number[]>([])
   const [detail, setDetail] = useState<SecurityEvent[] | null>(null)
+  const [lifecycleIncident, setLifecycleIncident] = useState<number | null>(null)
 
   function report(failure: unknown) {
     if (isAxiosError(failure)) {
@@ -57,16 +59,6 @@ export default function Incidents() {
     finally { setBusy(false) }
   }
 
-  async function update(item: Incident, nextStatus: IncidentStatus) {
-    setBusy(true); setError('')
-    try {
-      await api.patch('/incidents/' + item.id + '/status', { status: nextStatus })
-      setNotice('Incident #' + item.id + ' updated to ' + nextStatus)
-      setRevision(value => value + 1)
-    } catch (failure) { report(failure) }
-    finally { setBusy(false) }
-  }
-
   async function viewEvents(id: number) {
     try { setDetail((await api.get<SecurityEvent[]>('/incidents/' + id + '/events')).data) }
     catch (failure) { report(failure) }
@@ -78,9 +70,39 @@ export default function Incidents() {
     {notice && <div className="feature-notice" role="status">{notice}</div>}
     <section className="panel"><div className="panel-header"><div><h3>Incident Management</h3><p>Latest 100 incidents · manual investigation workflow</p></div></div>
       <div className="feature-toolbar"><select aria-label="Filter incidents" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{['open', 'investigating', 'resolved', 'false_positive'].map(value => <option key={value}>{value}</option>)}</select><button onClick={() => setRevision(value => value + 1)} disabled={busy}>Refresh incidents</button></div>
-      <div className="inventory-table-wrap"><table className="inventory-table"><thead><tr><th>Incident</th><th>Severity / Risk</th><th>Events</th><th>Status</th><th>Created</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td><strong>#{item.id} {item.title}</strong><small>{item.description}</small></td><td><span className={'inventory-badge ' + item.severity}>{item.severity}</span><small>Risk {item.risk_score}/100</small></td><td><button onClick={() => void viewEvents(item.id)}>{item.event_ids.length} linked events</button></td><td><select aria-label={'Status incident ' + item.id} disabled={busy} value={item.status} onChange={event => void update(item, event.target.value as IncidentStatus)}>{['open', 'investigating', 'resolved', 'false_positive'].map(value => <option key={value}>{value}</option>)}</select></td><td>{new Date(item.created_at).toLocaleString()}{item.resolved_at && <small>Closed {new Date(item.resolved_at).toLocaleString()}</small>}</td></tr>)}{!items.length && <tr><td colSpan={5}>No incidents match this filter.</td></tr>}</tbody></table></div>
+      <div className="inventory-table-wrap"><table className="inventory-table"><thead><tr><th>Incident</th><th>Severity / Risk</th><th>Events</th><th>Status</th><th>Created</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td><strong>#{item.id} {item.title}</strong><small>{item.description}</small></td><td><span className={'inventory-badge ' + item.severity}>{item.severity}</span><small>Risk {item.risk_score}/100</small></td><td><button onClick={() => void viewEvents(item.id)}>{item.event_ids.length} linked events</button></td><td>
+  <div className="ilp-table-cell">
+    <span className={'ilp-badge ilp-' + item.status}>
+      {item.status.replaceAll('_', ' ')}
+    </span>
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => setLifecycleIncident(item.id)}
+    >
+      Manage
+    </button>
+  </div>
+</td><td>{new Date(item.created_at).toLocaleString()}{item.resolved_at && <small>Closed {new Date(item.resolved_at).toLocaleString()}</small>}</td></tr>)}{!items.length && <tr><td colSpan={5}>No incidents match this filter.</td></tr>}</tbody></table></div>
       {detail && <div className="feature-notice"><strong>Linked security events</strong>{detail.map(item => <p key={item.id}>#{item.id} {item.title} · {item.severity} · {item.source}</p>)}{!detail.length && <p>No linked events.</p>}<div className="feature-toolbar"><button onClick={() => setDetail(null)}>Close details</button></div></div>}
     </section>
+    {lifecycleIncident !== null && (
+      <IncidentLifecyclePanel
+        key={lifecycleIncident}
+        incidentId={lifecycleIncident}
+        refreshKey={revision}
+        onClose={() => setLifecycleIncident(null)}
+        onUpdated={nextStatus => {
+          setNotice(
+            'Incident #' + lifecycleIncident
+            + ' updated to '
+            + nextStatus.replaceAll('_', ' ')
+          )
+          setRevision(value => value + 1)
+        }}
+      />
+    )}
+
     <section className="panel"><div className="panel-header"><div><h3>Create Incident</h3><p>Link existing security events for investigation. Firewall remains in dry-run.</p></div></div>
       <form onSubmit={event => void create(event)}>
         <div className="feature-form">
