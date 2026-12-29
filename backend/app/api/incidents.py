@@ -8,6 +8,19 @@ from app.models.security_event import SecurityEvent
 from app.schemas.incident import IncidentCreate, IncidentResponse, IncidentStatus, IncidentStatusUpdate
 from app.schemas.security_event import Severity, SecurityEventResponse
 
+from fastapi import Path
+
+from app.incidents.investigation_timeline import (
+    IncidentTimelineError,
+    build_incident_timeline,
+)
+
+from app.schemas.investigation_timeline import (
+    TimelineKind,
+    TimelineOrder,
+    IncidentTimelinePage,
+)
+
 from sqlalchemy.exc import (
     OperationalError,
     SQLAlchemyError,
@@ -271,3 +284,70 @@ def get_incident_status_history(
         "limit": limit,
         "items": items,
     }
+
+@router.get(
+    "/{incident_id}/timeline",
+    response_model=IncidentTimelinePage,
+)
+def get_incident_timeline(
+    incident_id: int = Path(gt=0),
+    order: TimelineOrder = "asc",
+    kind: TimelineKind | None = None,
+    offset: int = Query(
+        default=0,
+        ge=0,
+    ),
+    limit: int = Query(
+        default=50,
+        ge=1,
+        le=200,
+    ),
+    db: Session = Depends(get_db),
+):
+
+    try:
+
+        return build_incident_timeline(
+            db,
+            incident_id=incident_id,
+            order=order,
+            kind=kind,
+            offset=offset,
+            limit=limit,
+        )
+
+    except IncidentTimelineError as exc:
+
+        if exc.code == "not_found":
+
+            status_code = 404
+
+        elif exc.code == "invalid_provenance":
+
+            status_code = 409
+
+        else:
+
+            status_code = 422
+
+        raise HTTPException(
+            status_code=status_code,
+            detail={
+                "code": exc.code,
+                "message": str(exc),
+            },
+        ) from exc
+
+    except OperationalError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Incident timeline database is temporarily unavailable.",
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to read incident timeline.",
+        ) from exc
