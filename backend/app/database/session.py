@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import URL
@@ -61,6 +61,7 @@ def init_db():
         correlation,
         incident_correlation,
         incident_lifecycle,
+        incident_risk_assessment,
     )
 
     DATA_DIR.mkdir(

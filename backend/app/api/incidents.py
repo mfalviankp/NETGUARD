@@ -4,6 +4,7 @@ from fastapi import (
     HTTPException,
     Path,
     Query,
+    Response,
     status,
 )
 
@@ -66,6 +67,18 @@ from app.incidents.risk_assessment import (
 
 from app.schemas.incident_risk_assessment import (
     IncidentRiskAssessmentResponse,
+)
+
+from app.incidents.risk_assessment_history import (
+    save_incident_risk_assessment,
+    get_incident_risk_history,
+)
+
+from app.schemas.incident_risk_history import (
+    IncidentRiskAssessmentSaveRequest,
+    IncidentRiskAssessmentSaveResponse,
+    IncidentRiskSnapshotResponse,
+    IncidentRiskHistoryPage,
 )
 
 
@@ -149,9 +162,7 @@ def list_incidents(
         .limit(limit)
     )
 
-    return db.scalars(
-        statement
-    ).all()
+    return db.scalars(statement).all()
 
 
 # ==========================================
@@ -485,8 +496,7 @@ def get_incident_lifecycle(
 
                 "reason_required": (
                     target in CLOSED_STATUSES
-                    or
-                    incident.status in CLOSED_STATUSES
+                    or incident.status in CLOSED_STATUSES
                 ),
             }
             for target in allowed
@@ -552,8 +562,11 @@ def get_incident_status_history(
 
     return {
         "total": total,
+
         "offset": offset,
+
         "limit": limit,
+
         "items": items,
     }
 
@@ -648,7 +661,7 @@ def get_incident_timeline(
 
 
 # ==========================================
-# Risk Assessment — Stage 8.4.2
+# Risk Assessment Preview — Stage 8.4.2
 # ==========================================
 
 @router.get(
@@ -727,5 +740,165 @@ def get_incident_risk_assessment(
             status_code=500,
             detail=(
                 "Unable to assess incident risk."
+            ),
+        ) from exc
+
+
+# ==========================================
+# Save Risk Assessment — Stage 8.4.3
+# ==========================================
+
+@router.post(
+    "/{incident_id}/risk-assessment",
+
+    response_model=(
+        IncidentRiskAssessmentSaveResponse
+    ),
+
+    status_code=status.HTTP_201_CREATED,
+)
+def create_incident_risk_assessment(
+    data: IncidentRiskAssessmentSaveRequest,
+
+    response: Response,
+
+    incident_id: int = Path(
+        gt=0,
+    ),
+
+    db: Session = Depends(get_db),
+):
+
+    try:
+
+        incident = require_incident(
+            db,
+            incident_id,
+        )
+
+        created, snapshot = (
+            save_incident_risk_assessment(
+                db,
+                incident,
+            )
+        )
+
+        payload = (
+            IncidentRiskAssessmentSaveResponse(
+                created=created,
+
+                snapshot=(
+                    IncidentRiskSnapshotResponse
+                    .model_validate(snapshot)
+                ),
+
+                automatic_response_allowed=False,
+            )
+        )
+
+        db.commit()
+
+        if not created:
+
+            response.status_code = (
+                status.HTTP_200_OK
+            )
+
+        return payload
+
+    except ValueError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=409,
+            detail=str(exc),
+        ) from exc
+
+    except OperationalError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Risk assessment database "
+                "is temporarily unavailable."
+            ),
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Risk assessment transaction failed."
+            ),
+        ) from exc
+
+
+# ==========================================
+# Risk Assessment History — Stage 8.4.3
+# ==========================================
+
+@router.get(
+    "/{incident_id}/risk-assessment/history",
+
+    response_model=IncidentRiskHistoryPage,
+)
+def list_incident_risk_assessments(
+    incident_id: int = Path(
+        gt=0,
+    ),
+
+    offset: int = Query(
+        default=0,
+        ge=0,
+    ),
+
+    limit: int = Query(
+        default=50,
+        ge=1,
+        le=200,
+    ),
+
+    db: Session = Depends(get_db),
+):
+
+    try:
+
+        require_incident(
+            db,
+            incident_id,
+        )
+
+        return get_incident_risk_history(
+            db,
+
+            incident_id=incident_id,
+
+            offset=offset,
+
+            limit=limit,
+        )
+
+    except OperationalError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Risk assessment history database "
+                "is temporarily unavailable."
+            ),
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Unable to read risk assessment history."
             ),
         ) from exc
