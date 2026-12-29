@@ -1,33 +1,40 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Path,
+    Query,
+    status,
+)
+
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
-
-from app.database.session import get_db
-from app.models.incident import Incident
-from app.models.security_event import SecurityEvent
-from app.schemas.incident import IncidentCreate, IncidentResponse, IncidentStatus, IncidentStatusUpdate
-from app.schemas.security_event import Severity, SecurityEventResponse
-
-from fastapi import Path
-
-from app.incidents.investigation_timeline import (
-    IncidentTimelineError,
-    build_incident_timeline,
-)
-
-from app.schemas.investigation_timeline import (
-    TimelineKind,
-    TimelineOrder,
-    IncidentTimelinePage,
-)
 
 from sqlalchemy.exc import (
     OperationalError,
     SQLAlchemyError,
 )
 
+from sqlalchemy.orm import Session
+
+from app.database.session import get_db
+
+from app.models.incident import Incident
+from app.models.security_event import SecurityEvent
+
 from app.models.incident_lifecycle import (
     IncidentStatusHistory,
+)
+
+from app.schemas.incident import (
+    IncidentCreate,
+    IncidentResponse,
+    IncidentStatus,
+    IncidentStatusUpdate,
+)
+
+from app.schemas.security_event import (
+    Severity,
+    SecurityEventResponse,
 )
 
 from app.incidents.lifecycle import (
@@ -42,79 +49,314 @@ from app.schemas.incident_lifecycle import (
     IncidentStatusHistoryPage,
 )
 
-router = APIRouter(prefix="/api/incidents", tags=["Incidents"])
+from app.incidents.investigation_timeline import (
+    IncidentTimelineError,
+    build_incident_timeline,
+)
+
+from app.schemas.investigation_timeline import (
+    TimelineKind,
+    TimelineOrder,
+    IncidentTimelinePage,
+)
+
+from app.incidents.risk_assessment import (
+    assess_incident_risk,
+)
+
+from app.schemas.incident_risk_assessment import (
+    IncidentRiskAssessmentResponse,
+)
 
 
-def require_incident(db: Session, incident_id: int) -> Incident:
-    incident = db.get(Incident, incident_id)
+router = APIRouter(
+    prefix="/api/incidents",
+    tags=["Incidents"],
+)
+
+
+# ==========================================
+# Incident helper
+# ==========================================
+
+def require_incident(
+    db: Session,
+    incident_id: int,
+) -> Incident:
+
+    incident = db.get(
+        Incident,
+        incident_id,
+    )
+
     if incident is None:
-        raise HTTPException(status_code=404, detail="Incident not found")
+
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
     return incident
 
 
-@router.get("", response_model=list[IncidentResponse])
+# ==========================================
+# List incidents
+# ==========================================
+
+@router.get(
+    "",
+    response_model=list[IncidentResponse],
+)
 def list_incidents(
     severity: Severity | None = None,
     status: IncidentStatus | None = None,
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=100, ge=1, le=500),
+
+    offset: int = Query(
+        default=0,
+        ge=0,
+    ),
+
+    limit: int = Query(
+        default=100,
+        ge=1,
+        le=500,
+    ),
+
     db: Session = Depends(get_db),
 ):
-    statement = select(Incident)
-    if severity is not None:
-        statement = statement.where(Incident.severity == severity)
-    if status is not None:
-        statement = statement.where(Incident.status == status)
-    return db.scalars(statement.order_by(Incident.created_at.desc(), Incident.id.desc()).offset(offset).limit(limit)).all()
 
+    statement = select(Incident)
+
+    if severity is not None:
+
+        statement = statement.where(
+            Incident.severity == severity
+        )
+
+    if status is not None:
+
+        statement = statement.where(
+            Incident.status == status
+        )
+
+    statement = (
+        statement
+        .order_by(
+            Incident.created_at.desc(),
+            Incident.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+    )
+
+    return db.scalars(
+        statement
+    ).all()
+
+
+# ==========================================
+# Incident summary
+# ==========================================
 
 @router.get("/summary")
-def incident_summary(db: Session = Depends(get_db)):
-    severity_counts = dict.fromkeys(["critical", "high", "medium", "low", "info"], 0)
-    status_counts = dict.fromkeys(["open", "investigating", "resolved", "false_positive"], 0)
-    for severity, count in db.execute(select(Incident.severity, func.count(Incident.id)).group_by(Incident.severity)):
+def incident_summary(
+    db: Session = Depends(get_db),
+):
+
+    severity_counts = dict.fromkeys(
+        [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info",
+        ],
+        0,
+    )
+
+    status_counts = dict.fromkeys(
+        [
+            "open",
+            "investigating",
+            "resolved",
+            "false_positive",
+        ],
+        0,
+    )
+
+    severity_statement = (
+        select(
+            Incident.severity,
+            func.count(Incident.id),
+        )
+        .group_by(Incident.severity)
+    )
+
+    for severity, count in db.execute(
+        severity_statement
+    ):
+
         severity_counts[severity] = count
-    for incident_status, count in db.execute(select(Incident.status, func.count(Incident.id)).group_by(Incident.status)):
+
+    status_statement = (
+        select(
+            Incident.status,
+            func.count(Incident.id),
+        )
+        .group_by(Incident.status)
+    )
+
+    for incident_status, count in db.execute(
+        status_statement
+    ):
+
         status_counts[incident_status] = count
+
     return {
-        "total_incidents": sum(status_counts.values()),
-        "active_incidents": status_counts["open"] + status_counts["investigating"],
+        "total_incidents": sum(
+            status_counts.values()
+        ),
+
+        "active_incidents": (
+            status_counts["open"]
+            + status_counts["investigating"]
+        ),
+
         "severity_counts": severity_counts,
+
         "status_counts": status_counts,
     }
 
 
-@router.get("/{incident_id}", response_model=IncidentResponse)
-def get_incident(incident_id: int, db: Session = Depends(get_db)):
-    return require_incident(db, incident_id)
+# ==========================================
+# Incident detail
+# ==========================================
+
+@router.get(
+    "/{incident_id}",
+    response_model=IncidentResponse,
+)
+def get_incident(
+    incident_id: int,
+    db: Session = Depends(get_db),
+):
+
+    return require_incident(
+        db,
+        incident_id,
+    )
 
 
-@router.get("/{incident_id}/events", response_model=list[SecurityEventResponse])
-def get_incident_events(incident_id: int, db: Session = Depends(get_db)):
-    return require_incident(db, incident_id).events
+# ==========================================
+# Linked security events
+# ==========================================
+
+@router.get(
+    "/{incident_id}/events",
+    response_model=list[SecurityEventResponse],
+)
+def get_incident_events(
+    incident_id: int,
+    db: Session = Depends(get_db),
+):
+
+    incident = require_incident(
+        db,
+        incident_id,
+    )
+
+    return incident.events
 
 
-@router.post("", response_model=IncidentResponse, status_code=status.HTTP_201_CREATED)
-def create_incident(data: IncidentCreate, db: Session = Depends(get_db)):
+# ==========================================
+# Create incident
+# ==========================================
+
+@router.post(
+    "",
+    response_model=IncidentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_incident(
+    data: IncidentCreate,
+    db: Session = Depends(get_db),
+):
+
     events = []
+
     if data.event_ids:
-        events = list(db.scalars(select(SecurityEvent).where(SecurityEvent.id.in_(data.event_ids))).all())
-        found = {event.id for event in events}
-        missing = sorted(set(data.event_ids) - found)
+
+        statement = select(
+            SecurityEvent
+        ).where(
+            SecurityEvent.id.in_(
+                data.event_ids
+            )
+        )
+
+        events = list(
+            db.scalars(statement).all()
+        )
+
+        found = {
+            event.id
+            for event in events
+        }
+
+        missing = sorted(
+            set(data.event_ids) - found
+        )
+
         if missing:
-            raise HTTPException(status_code=404, detail={"message": "Security events not found", "event_ids": missing})
+
+            raise HTTPException(
+                status_code=404,
+                detail={
+                    "message": (
+                        "Security events not found"
+                    ),
+                    "event_ids": missing,
+                },
+            )
+
     incident = Incident(
-        title=data.title, description=data.description, severity=data.severity,
-        risk_score=data.risk_score, status="open",
-        source_ip=str(data.source_ip) if data.source_ip is not None else None,
-        destination_ip=str(data.destination_ip) if data.destination_ip is not None else None,
+        title=data.title,
+
+        description=data.description,
+
+        severity=data.severity,
+
+        risk_score=data.risk_score,
+
+        status="open",
+
+        source_ip=(
+            str(data.source_ip)
+            if data.source_ip is not None
+            else None
+        ),
+
+        destination_ip=(
+            str(data.destination_ip)
+            if data.destination_ip is not None
+            else None
+        ),
+
         events=events,
     )
+
     db.add(incident)
+
     db.commit()
+
     db.refresh(incident)
+
     return incident
 
+
+# ==========================================
+# Incident lifecycle status update
+# ==========================================
 
 @router.patch(
     "/{incident_id}/status",
@@ -122,7 +364,9 @@ def create_incident(data: IncidentCreate, db: Session = Depends(get_db)):
 )
 def update_incident_status(
     incident_id: int,
+
     data: IncidentStatusUpdate,
+
     db: Session = Depends(get_db),
 ):
 
@@ -130,9 +374,13 @@ def update_incident_status(
 
         result = transition_incident(
             db,
+
             incident_id=incident_id,
+
             target_status=data.status,
+
             expected_status=data.expected_status,
+
             reason=data.reason,
         )
 
@@ -180,7 +428,10 @@ def update_incident_status(
 
         raise HTTPException(
             status_code=503,
-            detail="Incident database is temporarily unavailable.",
+            detail=(
+                "Incident database is "
+                "temporarily unavailable."
+            ),
         ) from exc
 
     except SQLAlchemyError as exc:
@@ -189,9 +440,16 @@ def update_incident_status(
 
         raise HTTPException(
             status_code=500,
-            detail="Incident lifecycle transaction failed.",
+            detail=(
+                "Incident lifecycle "
+                "transaction failed."
+            ),
         ) from exc
 
+
+# ==========================================
+# Incident lifecycle information
+# ==========================================
 
 @router.get(
     "/{incident_id}/lifecycle",
@@ -199,6 +457,7 @@ def update_incident_status(
 )
 def get_incident_lifecycle(
     incident_id: int,
+
     db: Session = Depends(get_db),
 ):
 
@@ -213,15 +472,21 @@ def get_incident_lifecycle(
 
     return {
         "incident_id": incident.id,
+
         "status": incident.status,
+
         "updated_at": incident.updated_at,
+
         "resolved_at": incident.resolved_at,
+
         "allowed_transitions": [
             {
                 "target_status": target,
+
                 "reason_required": (
                     target in CLOSED_STATUSES
-                    or incident.status in CLOSED_STATUSES
+                    or
+                    incident.status in CLOSED_STATUSES
                 ),
             }
             for target in allowed
@@ -229,21 +494,28 @@ def get_incident_lifecycle(
     }
 
 
+# ==========================================
+# Incident status history
+# ==========================================
+
 @router.get(
     "/{incident_id}/status-history",
     response_model=IncidentStatusHistoryPage,
 )
 def get_incident_status_history(
     incident_id: int,
+
     offset: int = Query(
         default=0,
         ge=0,
     ),
+
     limit: int = Query(
         default=50,
         ge=1,
         le=200,
     ),
+
     db: Session = Depends(get_db),
 ):
 
@@ -285,23 +557,35 @@ def get_incident_status_history(
         "items": items,
     }
 
+
+# ==========================================
+# Investigation Timeline — Stage 8.3.2
+# ==========================================
+
 @router.get(
     "/{incident_id}/timeline",
     response_model=IncidentTimelinePage,
 )
 def get_incident_timeline(
-    incident_id: int = Path(gt=0),
+    incident_id: int = Path(
+        gt=0,
+    ),
+
     order: TimelineOrder = "asc",
+
     kind: TimelineKind | None = None,
+
     offset: int = Query(
         default=0,
         ge=0,
     ),
+
     limit: int = Query(
         default=50,
         ge=1,
         le=200,
     ),
+
     db: Session = Depends(get_db),
 ):
 
@@ -309,10 +593,15 @@ def get_incident_timeline(
 
         return build_incident_timeline(
             db,
+
             incident_id=incident_id,
+
             order=order,
+
             kind=kind,
+
             offset=offset,
+
             limit=limit,
         )
 
@@ -342,12 +631,101 @@ def get_incident_timeline(
 
         raise HTTPException(
             status_code=503,
-            detail="Incident timeline database is temporarily unavailable.",
+            detail=(
+                "Incident timeline database is "
+                "temporarily unavailable."
+            ),
         ) from exc
 
     except SQLAlchemyError as exc:
 
         raise HTTPException(
             status_code=500,
-            detail="Unable to read incident timeline.",
+            detail=(
+                "Unable to read incident timeline."
+            ),
+        ) from exc
+
+
+# ==========================================
+# Risk Assessment — Stage 8.4.2
+# ==========================================
+
+@router.get(
+    "/{incident_id}/risk-assessment",
+
+    response_model=(
+        IncidentRiskAssessmentResponse
+    ),
+
+    summary="Assess incident risk",
+
+    description=(
+        "Generate a read-only risk assessment "
+        "from incident-linked security evidence. "
+        "The assessment does not modify incident "
+        "records or execute firewall actions."
+    ),
+
+    responses={
+        404: {
+            "description": "Incident not found",
+        },
+
+        409: {
+            "description": (
+                "Incident evidence cannot be assessed"
+            ),
+        },
+
+        503: {
+            "description": (
+                "Database temporarily unavailable"
+            ),
+        },
+    },
+)
+def get_incident_risk_assessment(
+    incident_id: int = Path(
+        gt=0,
+    ),
+
+    db: Session = Depends(get_db),
+):
+
+    try:
+
+        incident = require_incident(
+            db,
+            incident_id,
+        )
+
+        return assess_incident_risk(
+            incident
+        )
+
+    except ValueError as exc:
+
+        raise HTTPException(
+            status_code=409,
+            detail=str(exc),
+        ) from exc
+
+    except OperationalError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Incident risk assessment database "
+                "is temporarily unavailable."
+            ),
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Unable to assess incident risk."
+            ),
         ) from exc
