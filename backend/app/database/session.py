@@ -62,6 +62,7 @@ def init_db():
         incident_correlation,
         incident_lifecycle,
         incident_risk_assessment,
+        incident_investigation_note,
     )
 
     DATA_DIR.mkdir(
