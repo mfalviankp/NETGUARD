@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 
 from app.models.incident import Incident
+
 from app.models.security_event import SecurityEvent
 
 from app.models.incident_lifecycle import (
@@ -81,6 +82,19 @@ from app.schemas.incident_risk_history import (
     IncidentRiskHistoryPage,
 )
 
+from app.incidents.investigation_notes import (
+    IncidentNoteError,
+    create_investigation_note,
+    list_investigation_notes,
+)
+
+from app.schemas.incident_investigation_note import (
+    NoteCategory,
+    IncidentInvestigationNoteCreate,
+    IncidentInvestigationNoteResponse,
+    IncidentInvestigationNotesPage,
+)
+
 
 router = APIRouter(
     prefix="/api/incidents",
@@ -123,18 +137,15 @@ def require_incident(
 def list_incidents(
     severity: Severity | None = None,
     status: IncidentStatus | None = None,
-
     offset: int = Query(
         default=0,
         ge=0,
     ),
-
     limit: int = Query(
         default=100,
         ge=1,
         le=500,
     ),
-
     db: Session = Depends(get_db),
 ):
 
@@ -227,14 +238,11 @@ def incident_summary(
         "total_incidents": sum(
             status_counts.values()
         ),
-
         "active_incidents": (
             status_counts["open"]
             + status_counts["investigating"]
         ),
-
         "severity_counts": severity_counts,
-
         "status_counts": status_counts,
     }
 
@@ -332,13 +340,9 @@ def create_incident(
 
     incident = Incident(
         title=data.title,
-
         description=data.description,
-
         severity=data.severity,
-
         risk_score=data.risk_score,
-
         status="open",
 
         source_ip=(
@@ -375,9 +379,7 @@ def create_incident(
 )
 def update_incident_status(
     incident_id: int,
-
     data: IncidentStatusUpdate,
-
     db: Session = Depends(get_db),
 ):
 
@@ -385,13 +387,9 @@ def update_incident_status(
 
         result = transition_incident(
             db,
-
             incident_id=incident_id,
-
             target_status=data.status,
-
             expected_status=data.expected_status,
-
             reason=data.reason,
         )
 
@@ -468,7 +466,6 @@ def update_incident_status(
 )
 def get_incident_lifecycle(
     incident_id: int,
-
     db: Session = Depends(get_db),
 ):
 
@@ -483,11 +480,8 @@ def get_incident_lifecycle(
 
     return {
         "incident_id": incident.id,
-
         "status": incident.status,
-
         "updated_at": incident.updated_at,
-
         "resolved_at": incident.resolved_at,
 
         "allowed_transitions": [
@@ -562,17 +556,14 @@ def get_incident_status_history(
 
     return {
         "total": total,
-
         "offset": offset,
-
         "limit": limit,
-
         "items": items,
     }
 
 
 # ==========================================
-# Investigation Timeline — Stage 8.3.2
+# Investigation Timeline - Stage 8.3.2
 # ==========================================
 
 @router.get(
@@ -606,15 +597,10 @@ def get_incident_timeline(
 
         return build_incident_timeline(
             db,
-
             incident_id=incident_id,
-
             order=order,
-
             kind=kind,
-
             offset=offset,
-
             limit=limit,
         )
 
@@ -661,15 +647,13 @@ def get_incident_timeline(
 
 
 # ==========================================
-# Risk Assessment Preview — Stage 8.4.2
+# Risk Assessment Preview - Stage 8.4.2
 # ==========================================
 
 @router.get(
     "/{incident_id}/risk-assessment",
 
-    response_model=(
-        IncidentRiskAssessmentResponse
-    ),
+    response_model=IncidentRiskAssessmentResponse,
 
     summary="Assess incident risk",
 
@@ -745,15 +729,13 @@ def get_incident_risk_assessment(
 
 
 # ==========================================
-# Save Risk Assessment — Stage 8.4.3
+# Save Risk Assessment - Stage 8.4.3
 # ==========================================
 
 @router.post(
     "/{incident_id}/risk-assessment",
 
-    response_model=(
-        IncidentRiskAssessmentSaveResponse
-    ),
+    response_model=IncidentRiskAssessmentSaveResponse,
 
     status_code=status.HTTP_201_CREATED,
 )
@@ -783,17 +765,15 @@ def create_incident_risk_assessment(
             )
         )
 
-        payload = (
-            IncidentRiskAssessmentSaveResponse(
-                created=created,
+        payload = IncidentRiskAssessmentSaveResponse(
+            created=created,
 
-                snapshot=(
-                    IncidentRiskSnapshotResponse
-                    .model_validate(snapshot)
-                ),
+            snapshot=(
+                IncidentRiskSnapshotResponse
+                .model_validate(snapshot)
+            ),
 
-                automatic_response_allowed=False,
-            )
+            automatic_response_allowed=False,
         )
 
         db.commit()
@@ -840,7 +820,7 @@ def create_incident_risk_assessment(
 
 
 # ==========================================
-# Risk Assessment History — Stage 8.4.3
+# Risk Assessment History - Stage 8.4.3
 # ==========================================
 
 @router.get(
@@ -876,11 +856,8 @@ def list_incident_risk_assessments(
 
         return get_incident_risk_history(
             db,
-
             incident_id=incident_id,
-
             offset=offset,
-
             limit=limit,
         )
 
@@ -900,5 +877,191 @@ def list_incident_risk_assessments(
             status_code=500,
             detail=(
                 "Unable to read risk assessment history."
+            ),
+        ) from exc
+
+
+# ==========================================
+# Create Investigation Note - Stage 8.5.2
+# ==========================================
+
+@router.post(
+    "/{incident_id}/notes",
+
+    response_model=IncidentInvestigationNoteResponse,
+
+    status_code=status.HTTP_201_CREATED,
+
+    summary="Create investigation note",
+
+    description=(
+        "Append an analyst investigation note "
+        "to an existing incident. "
+        "An optional related security event must "
+        "belong to the incident. "
+        "The operation does not change incident "
+        "status, risk score, or firewall rules."
+    ),
+)
+def create_incident_note(
+    data: IncidentInvestigationNoteCreate,
+
+    incident_id: int = Path(
+        gt=0,
+    ),
+
+    db: Session = Depends(get_db),
+):
+
+    try:
+
+        note = create_investigation_note(
+            db,
+
+            incident_id=incident_id,
+
+            category=data.category,
+
+            content=data.content,
+
+            related_event_id=data.related_event_id,
+        )
+
+        payload = (
+            IncidentInvestigationNoteResponse
+            .model_validate(note)
+        )
+
+        db.commit()
+
+        return payload
+
+    except IncidentNoteError as exc:
+
+        db.rollback()
+
+        status_code = (
+            404
+            if exc.code == "not_found"
+            else 422
+        )
+
+        raise HTTPException(
+            status_code=status_code,
+            detail={
+                "code": exc.code,
+                "message": str(exc),
+            },
+        ) from exc
+
+    except OperationalError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Investigation notes database "
+                "is temporarily unavailable."
+            ),
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Unable to save investigation note."
+            ),
+        ) from exc
+
+
+# ==========================================
+# Investigation Notes History - Stage 8.5.2
+# ==========================================
+
+@router.get(
+    "/{incident_id}/notes",
+
+    response_model=IncidentInvestigationNotesPage,
+
+    summary="List investigation notes",
+
+    description=(
+        "Retrieve incident investigation notes "
+        "with optional category filtering "
+        "and pagination. "
+        "Notes are ordered from newest to oldest."
+    ),
+)
+def get_incident_notes(
+    incident_id: int = Path(
+        gt=0,
+    ),
+
+    category: NoteCategory | None = None,
+
+    offset: int = Query(
+        default=0,
+        ge=0,
+    ),
+
+    limit: int = Query(
+        default=50,
+        ge=1,
+        le=200,
+    ),
+
+    db: Session = Depends(get_db),
+):
+
+    try:
+
+        return list_investigation_notes(
+            db,
+
+            incident_id=incident_id,
+
+            category=category,
+
+            offset=offset,
+
+            limit=limit,
+        )
+
+    except IncidentNoteError as exc:
+
+        status_code = (
+            404
+            if exc.code == "not_found"
+            else 422
+        )
+
+        raise HTTPException(
+            status_code=status_code,
+            detail={
+                "code": exc.code,
+                "message": str(exc),
+            },
+        ) from exc
+
+    except OperationalError as exc:
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Investigation notes database "
+                "is temporarily unavailable."
+            ),
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Unable to read investigation notes."
             ),
         ) from exc
