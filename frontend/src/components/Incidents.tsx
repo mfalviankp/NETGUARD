@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { isAxiosError } from 'axios'
+
 import api from '../services/api'
 
 import IncidentLifecyclePanel from './IncidentLifecyclePanel'
 import IncidentTimelinePanel from './IncidentTimelinePanel'
+import IncidentRiskAssessmentPanel from './IncidentRiskAssessmentPanel'
 
 import './NetworkPanels.css'
 
@@ -59,9 +61,8 @@ export default function Incidents() {
 
   const [events, setEvents] = useState<SecurityEvent[]>([])
 
-  const [summary, setSummary] = useState<Summary | null>(
-    null,
-  )
+  const [summary, setSummary] =
+    useState<Summary | null>(null)
 
   const [status, setStatus] = useState('')
   const [revision, setRevision] = useState(0)
@@ -77,14 +78,16 @@ export default function Incidents() {
 
   const [selected, setSelected] = useState<number[]>([])
 
-  const [detail, setDetail] = useState<
-    SecurityEvent[] | null
-  >(null)
+  const [detail, setDetail] =
+    useState<SecurityEvent[] | null>(null)
 
   const [lifecycleIncident, setLifecycleIncident] =
     useState<number | null>(null)
 
   const [timelineIncident, setTimelineIncident] =
+    useState<number | null>(null)
+
+  const [riskIncident, setRiskIncident] =
     useState<number | null>(null)
 
   // ==========================================
@@ -223,22 +226,10 @@ export default function Incidents() {
 
       <section className="stats-grid">
         {[
-          [
-            'Total Incidents',
-            summary?.total_incidents,
-          ],
-          [
-            'Active',
-            summary?.active_incidents,
-          ],
-          [
-            'Resolved',
-            summary?.status_counts.resolved,
-          ],
-          [
-            'False Positive',
-            summary?.status_counts.false_positive,
-          ],
+          ['Total Incidents', summary?.total_incidents],
+          ['Active', summary?.active_incidents],
+          ['Resolved', summary?.status_counts.resolved],
+          ['False Positive', summary?.status_counts.false_positive],
         ].map(([name, value]) => (
           <article className="stat-card" key={name}>
             <div className="stat-heading">
@@ -252,7 +243,7 @@ export default function Incidents() {
         ))}
       </section>
 
-      {/* Error notification */}
+      {/* Notifications */}
 
       {error && (
         <div
@@ -262,8 +253,6 @@ export default function Incidents() {
           {error}
         </div>
       )}
-
-      {/* Success notification */}
 
       {notice && (
         <div
@@ -298,7 +287,9 @@ export default function Incidents() {
               setStatus(event.target.value)
             }
           >
-            <option value="">All statuses</option>
+            <option value="">
+              All statuses
+            </option>
 
             {incidentStatuses.map(value => (
               <option key={value} value={value}>
@@ -343,7 +334,9 @@ export default function Incidents() {
                       #{item.id} {item.title}
                     </strong>
 
-                    <small>{item.description}</small>
+                    <small>
+                      {item.description}
+                    </small>
                   </td>
 
                   {/* Severity and risk */}
@@ -351,8 +344,7 @@ export default function Incidents() {
                   <td>
                     <span
                       className={
-                        'inventory-badge ' +
-                        item.severity
+                        'inventory-badge ' + item.severity
                       }
                     >
                       {item.severity}
@@ -376,18 +368,19 @@ export default function Incidents() {
                     </button>
                   </td>
 
-                  {/* Lifecycle and investigation actions */}
+                  {/* Investigation actions */}
 
                   <td>
                     <div className="ilp-table-cell">
                       <span
                         className={
-                          'ilp-badge ilp-' +
-                          item.status
+                          'ilp-badge ilp-' + item.status
                         }
                       >
                         {item.status.replaceAll('_', ' ')}
                       </span>
+
+                      {/* Lifecycle */}
 
                       <button
                         type="button"
@@ -399,6 +392,8 @@ export default function Incidents() {
                         Manage
                       </button>
 
+                      {/* Timeline */}
+
                       <button
                         type="button"
                         disabled={busy}
@@ -407,6 +402,18 @@ export default function Incidents() {
                         }
                       >
                         Timeline
+                      </button>
+
+                      {/* Risk Assessment */}
+
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setRiskIncident(item.id)
+                        }
+                      >
+                        Risk Assessment
                       </button>
                     </div>
                   </td>
@@ -421,6 +428,7 @@ export default function Incidents() {
                     {item.resolved_at && (
                       <small>
                         Closed{' '}
+
                         {new Date(
                           item.resolved_at,
                         ).toLocaleString()}
@@ -470,7 +478,7 @@ export default function Incidents() {
         )}
       </section>
 
-      {/* Incident Lifecycle Panel — Stage 8.2.3 */}
+      {/* Incident Lifecycle — 8.2.3 */}
 
       {lifecycleIncident !== null && (
         <IncidentLifecyclePanel
@@ -491,7 +499,7 @@ export default function Incidents() {
         />
       )}
 
-      {/* Investigation Timeline Panel — Stage 8.3.3 */}
+      {/* Investigation Timeline — 8.3.3 */}
 
       {timelineIncident !== null && (
         <IncidentTimelinePanel
@@ -499,6 +507,17 @@ export default function Incidents() {
           incidentId={timelineIncident}
           refreshKey={revision}
           onClose={() => setTimelineIncident(null)}
+        />
+      )}
+
+      {/* Risk Assessment — 8.4.4 */}
+
+      {riskIncident !== null && (
+        <IncidentRiskAssessmentPanel
+          key={`risk-${riskIncident}`}
+          incidentId={riskIncident}
+          refreshKey={revision}
+          onClose={() => setRiskIncident(null)}
         />
       )}
 
