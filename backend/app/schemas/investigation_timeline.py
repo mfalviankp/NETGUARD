@@ -16,6 +16,7 @@ TimelineKind = Literal[
     "incident_created",
     "status_transition",
     "response_action",
+    "investigation_note",
 ]
 
 
