@@ -291,3 +291,65 @@
     padding: 14px;
   }
 }
+/* ==========================================
+   Investigation Notes Timeline - Stage 8.5.4
+   ========================================== */
+
+.itp-entry.itp-investigation_note .itp-marker {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(52, 211, 153, 0.35);
+}
+
+.itp-entry.itp-investigation_note .itp-content {
+    border-left: 3px solid #34d399;
+}
+
+.itp-entry.itp-investigation_note .itp-badge {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.10);
+}
+
+.itp-entry-badges {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.itp-note-category {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 5px 9px;
+
+    border: 1px solid rgba(52, 211, 153, 0.25);
+    border-radius: 5px;
+
+    background: rgba(16, 185, 129, 0.06);
+    color: #6ee7b7;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    white-space: nowrap;
+}
+
+.itp-content .itp-note-description {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.8;
+}
+
+@media (max-width: 700px) {
+
+    .itp-entry-badges {
+        justify-content: flex-start;
+    }
+
+    .itp-entry-top {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}
