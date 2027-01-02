@@ -94,6 +94,13 @@ from app.schemas.incident_investigation_note import (
     IncidentInvestigationNoteResponse,
     IncidentInvestigationNotesPage,
 )
+from app.incidents.dashboard import (
+    build_incident_dashboard,
+)
+
+from app.schemas.incident_dashboard import (
+    IncidentDashboardResponse,
+)
 
 
 router = APIRouter(
@@ -246,6 +253,69 @@ def incident_summary(
         "status_counts": status_counts,
     }
 
+# ==========================================
+# Incident Dashboard Analytics - Stage 8.6.1
+# ==========================================
+
+@router.get(
+    "/dashboard",
+
+    response_model=IncidentDashboardResponse,
+
+    summary="Get incident dashboard analytics",
+
+    description=(
+        "Return aggregate incident statistics, "
+        "stored risk score distribution, "
+        "investigation activity, and UTC daily trends. "
+        "The operation is read-only."
+    ),
+)
+def get_incident_dashboard(
+
+    days: int = Query(
+        default=7,
+        ge=1,
+        le=90,
+    ),
+
+    db: Session = Depends(get_db),
+
+):
+
+    try:
+
+        return build_incident_dashboard(
+            db,
+
+            days=days,
+        )
+
+    except OperationalError as exc:
+
+        raise HTTPException(
+
+            status_code=503,
+
+            detail=(
+                "Incident dashboard database "
+                "is temporarily unavailable."
+            ),
+
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail=(
+                "Unable to generate "
+                "incident dashboard analytics."
+            ),
+
+        ) from exc
 
 # ==========================================
 # Incident detail
