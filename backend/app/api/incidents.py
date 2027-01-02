@@ -101,7 +101,14 @@ from app.incidents.dashboard import (
 from app.schemas.incident_dashboard import (
     IncidentDashboardResponse,
 )
+from app.incidents.incident_queue import (
+    build_incident_queue,
+)
 
+from app.schemas.incident_queue import (
+    IncidentQueueSort,
+    IncidentQueuePage,
+)
 
 router = APIRouter(
     prefix="/api/incidents",
@@ -316,7 +323,124 @@ def get_incident_dashboard(
             ),
 
         ) from exc
+# ==========================================
+# Incident Queue - Stage 8.6.3
+# ==========================================
 
+@router.get(
+    "/queue",
+
+    response_model=IncidentQueuePage,
+
+    summary="Get prioritized incident queue",
+
+    description=(
+        "Search, filter, sort, and paginate "
+        "stored incident records. "
+        "Priority sorting places active incidents "
+        "before closed incidents, followed by "
+        "stored risk score and assigned severity. "
+        "This operation is read-only."
+    ),
+)
+def get_incident_queue(
+
+    q: str | None = Query(
+        default=None,
+        max_length=100,
+    ),
+
+    status: IncidentStatus | None = None,
+
+    severity: Severity | None = None,
+
+    min_risk_score: int | None = Query(
+        default=None,
+        ge=0,
+        le=100,
+    ),
+
+    max_risk_score: int | None = Query(
+        default=None,
+        ge=0,
+        le=100,
+    ),
+
+    sort: IncidentQueueSort = "priority",
+
+    offset: int = Query(
+        default=0,
+        ge=0,
+    ),
+
+    limit: int = Query(
+        default=20,
+        ge=1,
+        le=100,
+    ),
+
+    db: Session = Depends(get_db),
+
+):
+
+    try:
+
+        return build_incident_queue(
+
+            db,
+
+            q=q,
+
+            status=status,
+
+            severity=severity,
+
+            min_risk_score=min_risk_score,
+
+            max_risk_score=max_risk_score,
+
+            sort=sort,
+
+            offset=offset,
+
+            limit=limit,
+
+        )
+
+    except ValueError as exc:
+
+        raise HTTPException(
+
+            status_code=422,
+
+            detail=str(exc),
+
+        ) from exc
+
+    except OperationalError as exc:
+
+        raise HTTPException(
+
+            status_code=503,
+
+            detail=(
+                "Incident queue database "
+                "is temporarily unavailable."
+            ),
+
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail=(
+                "Unable to load incident queue."
+            ),
+
+        ) from exc
 # ==========================================
 # Incident detail
 # ==========================================
