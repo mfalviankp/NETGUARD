@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+} from 'react'
+
 import type { FormEvent } from 'react'
+
 import { isAxiosError } from 'axios'
 
 import api from '../services/api'
@@ -12,6 +19,19 @@ import IncidentInvestigationNotesPanel from './IncidentInvestigationNotesPanel'
 import './NetworkPanels.css'
 
 
+// ==========================================
+// Incident Analytics Dashboard — 8.6.2
+// ==========================================
+
+const IncidentDashboard = lazy(
+  () => import('./IncidentDashboard')
+)
+
+
+// ==========================================
+// Incident types
+// ==========================================
+
 type IncidentStatus =
   | 'open'
   | 'investigating'
@@ -20,51 +40,75 @@ type IncidentStatus =
 
 
 interface Incident {
+
   id: number
+
   title: string
+
   description: string | null
+
   severity: string
+
   status: IncidentStatus
+
   event_ids: number[]
+
   risk_score: number
+
   created_at: string
+
   resolved_at: string | null
+
 }
 
 
 interface SecurityEvent {
+
   id: number
+
   title: string
+
   severity: string
+
   source: string
-}
 
-
-interface Summary {
-  total_incidents: number
-  active_incidents: number
-  status_counts: Record<string, number>
 }
 
 
 const incidentStatuses: IncidentStatus[] = [
+
   'open',
+
   'investigating',
+
   'resolved',
+
   'false_positive',
+
 ]
 
 
 const severityLevels = [
+
   'critical',
+
   'high',
+
   'medium',
+
   'low',
+
   'info',
+
 ]
 
 
+// ==========================================
+// Main Incident Management component
+// ==========================================
+
 export default function Incidents() {
+
 
   const [items, setItems] =
     useState<Incident[]>([])
@@ -72,32 +116,41 @@ export default function Incidents() {
   const [events, setEvents] =
     useState<SecurityEvent[]>([])
 
-  const [summary, setSummary] =
-    useState<Summary | null>(null)
+  const [status, setStatus] =
+    useState('')
 
-  const [status, setStatus] = useState('')
+  const [revision, setRevision] =
+    useState(0)
 
-  const [revision, setRevision] = useState(0)
+  const [error, setError] =
+    useState('')
 
-  const [error, setError] = useState('')
+  const [notice, setNotice] =
+    useState('')
 
-  const [notice, setNotice] = useState('')
+  const [busy, setBusy] =
+    useState(false)
 
-  const [busy, setBusy] = useState(false)
+  const [title, setTitle] =
+    useState('')
 
-  const [title, setTitle] = useState('')
+  const [description, setDescription] =
+    useState('')
 
-  const [description, setDescription] = useState('')
+  const [severity, setSeverity] =
+    useState('medium')
 
-  const [severity, setSeverity] = useState('medium')
-
-  const [risk, setRisk] = useState(0)
+  const [risk, setRisk] =
+    useState(0)
 
   const [selected, setSelected] =
     useState<number[]>([])
 
   const [detail, setDetail] =
     useState<SecurityEvent[] | null>(null)
+
+
+  // Investigation panels
 
   const [lifecycleIncident, setLifecycleIncident] =
     useState<number | null>(null)
@@ -124,19 +177,29 @@ export default function Incidents() {
         failure.response?.data?.detail
 
       setError(
+
         typeof reason === 'string'
+
           ? reason
+
           : reason
+
             ? JSON.stringify(reason)
+
             : failure.message,
+
       )
 
     } else {
 
       setError(
+
         failure instanceof Error
+
           ? failure.message
+
           : 'Request failed',
+
       )
     }
   }
@@ -153,31 +216,36 @@ export default function Incidents() {
     void Promise.all([
 
       api.get<Incident[]>('/incidents', {
+
         params: {
+
           status: status || undefined,
+
           limit: 100,
+
         },
+
       }),
 
       api.get<SecurityEvent[]>('/security/events', {
-        params: {
-          limit: 100,
-        },
-      }),
 
-      api.get<Summary>('/incidents/summary'),
+        params: {
+
+          limit: 100,
+
+        },
+
+      }),
 
     ])
 
-      .then(([incidents, eventData, counts]) => {
+      .then(([incidents, eventData]) => {
 
         if (!active) return
 
         setItems(incidents.data)
 
         setEvents(eventData.data)
-
-        setSummary(counts.data)
 
         setError('')
 
@@ -190,11 +258,13 @@ export default function Incidents() {
           report(failure)
 
         }
+
       })
 
     return () => {
 
       active = false
+
     }
 
   }, [revision, status])
@@ -205,7 +275,9 @@ export default function Incidents() {
   // ==========================================
 
   async function create(
+
     event: FormEvent<HTMLFormElement>,
+
   ) {
 
     event.preventDefault()
@@ -223,16 +295,25 @@ export default function Incidents() {
         '/incidents',
 
         {
+
           title,
+
           description: description || null,
+
           severity,
+
           risk_score: risk,
+
           event_ids: selected,
+
         },
+
       )
 
       setNotice(
+
         'Incident #' + response.data.id + ' created',
+
       )
 
       setTitle('')
@@ -252,7 +333,9 @@ export default function Incidents() {
     } finally {
 
       setBusy(false)
+
     }
+
   }
 
 
@@ -265,7 +348,9 @@ export default function Incidents() {
     try {
 
       const response = await api.get<SecurityEvent[]>(
+
         `/incidents/${id}/events`,
+
       )
 
       setDetail(response.data)
@@ -273,7 +358,9 @@ export default function Incidents() {
     } catch (failure) {
 
       report(failure)
+
     }
+
   }
 
 
@@ -286,47 +373,35 @@ export default function Incidents() {
     <div className="feature-page">
 
 
-      {/* Incident statistics */}
+      {/* ======================================
+          Incident Analytics Dashboard — 8.6.2
+          ====================================== */}
 
-      <section className="stats-grid">
+      <Suspense
 
-        {[
-          [
-            'Total Incidents',
-            summary?.total_incidents,
-          ],
-          [
-            'Active',
-            summary?.active_incidents,
-          ],
-          [
-            'Resolved',
-            summary?.status_counts.resolved,
-          ],
-          [
-            'False Positive',
-            summary?.status_counts.false_positive,
-          ],
-        ].map(([name, value]) => (
+        fallback={
 
-          <article
-            className="stat-card"
-            key={name}
-          >
+          <section className="panel">
 
-            <div className="stat-heading">
-              <span>{name}</span>
-            </div>
+            <p className="empty-state">
 
-            <h2>{value ?? '—'}</h2>
+              Loading incident dashboard...
 
-            <p>Saved incident records</p>
+            </p>
 
-          </article>
+          </section>
 
-        ))}
+        }
 
-      </section>
+      >
+
+        <IncidentDashboard
+
+          refreshKey={revision}
+
+        />
+
+      </Suspense>
 
 
       {/* Error notifications */}
@@ -334,10 +409,15 @@ export default function Incidents() {
       {error && (
 
         <div
+
           className="feature-notice error"
+
           role="alert"
+
         >
+
           {error}
+
         </div>
 
       )}
@@ -348,18 +428,26 @@ export default function Incidents() {
       {notice && (
 
         <div
+
           className="feature-notice"
+
           role="status"
+
         >
+
           {notice}
+
         </div>
 
       )}
 
 
-      {/* Incident management */}
+      {/* ======================================
+          Incident Management Table
+          ====================================== */}
 
       <section className="panel">
+
 
         <div className="panel-header">
 
@@ -368,8 +456,10 @@ export default function Incidents() {
             <h3>Incident Management</h3>
 
             <p>
+
               Latest 100 incidents · manual investigation
               workflow
+
             </p>
 
           </div>
@@ -382,24 +472,38 @@ export default function Incidents() {
         <div className="feature-toolbar">
 
           <select
+
             aria-label="Filter incidents"
+
             value={status}
+
             onChange={event =>
+
               setStatus(event.target.value)
+
             }
+
           >
 
             <option value="">
+
               All statuses
+
             </option>
+
 
             {incidentStatuses.map(value => (
 
               <option
+
                 key={value}
+
                 value={value}
+
               >
+
                 {value.replaceAll('_', ' ')}
+
               </option>
 
             ))}
@@ -408,13 +512,21 @@ export default function Incidents() {
 
 
           <button
+
             type="button"
+
             onClick={() =>
+
               setRevision(value => value + 1)
+
             }
+
             disabled={busy}
+
           >
+
             Refresh incidents
+
           </button>
 
         </div>
@@ -425,6 +537,7 @@ export default function Incidents() {
         <div className="inventory-table-wrap">
 
           <table className="inventory-table">
+
 
             <thead>
 
@@ -457,11 +570,16 @@ export default function Incidents() {
                   <td>
 
                     <strong>
+
                       #{item.id} {item.title}
+
                     </strong>
 
+
                     <small>
+
                       {item.description}
+
                     </small>
 
                   </td>
@@ -472,16 +590,26 @@ export default function Incidents() {
                   <td>
 
                     <span
+
                       className={
+
                         'inventory-badge ' +
+
                         item.severity
+
                       }
+
                     >
+
                       {item.severity}
+
                     </span>
 
+
                     <small>
+
                       Risk {item.risk_score}/100
+
                     </small>
 
                   </td>
@@ -492,12 +620,19 @@ export default function Incidents() {
                   <td>
 
                     <button
+
                       type="button"
+
                       onClick={() =>
+
                         void viewEvents(item.id)
+
                       }
+
                     >
+
                       {item.event_ids.length} linked events
+
                     </button>
 
                   </td>
@@ -513,64 +648,103 @@ export default function Incidents() {
                       {/* Incident status */}
 
                       <span
+
                         className={
+
                           'ilp-badge ilp-' +
+
                           item.status
+
                         }
+
                       >
+
                         {item.status.replaceAll('_', ' ')}
+
                       </span>
 
 
                       {/* Lifecycle management */}
 
                       <button
+
                         type="button"
+
                         disabled={busy}
+
                         onClick={() =>
+
                           setLifecycleIncident(item.id)
+
                         }
+
                       >
+
                         Manage
+
                       </button>
 
 
                       {/* Investigation timeline */}
 
                       <button
+
                         type="button"
+
                         disabled={busy}
+
                         onClick={() =>
+
                           setTimelineIncident(item.id)
+
                         }
+
                       >
+
                         Timeline
+
                       </button>
 
 
                       {/* Risk assessment */}
 
                       <button
+
                         type="button"
+
                         disabled={busy}
+
                         onClick={() =>
+
                           setRiskIncident(item.id)
+
                         }
+
                       >
+
                         Risk Assessment
+
                       </button>
 
 
-                      {/* Investigation Notes — 8.5.3 */}
+                      {/* Investigation notes */}
 
                       <button
+
                         type="button"
+
                         disabled={busy}
+
                         onClick={() =>
+
                           setNotesIncident(item.id)
+
                         }
+
                       >
+
                         Notes
+
                       </button>
 
 
@@ -584,8 +758,11 @@ export default function Incidents() {
                   <td>
 
                     {new Date(
+
                       item.created_at,
+
                     ).toLocaleString()}
+
 
                     {item.resolved_at && (
 
@@ -594,7 +771,9 @@ export default function Incidents() {
                         Closed{' '}
 
                         {new Date(
+
                           item.resolved_at,
+
                         ).toLocaleString()}
 
                       </small>
@@ -609,17 +788,22 @@ export default function Incidents() {
               ))}
 
 
+              {/* Empty incident list */}
+
               {items.length === 0 && (
 
                 <tr>
 
                   <td colSpan={5}>
+
                     No incidents match this filter.
+
                   </td>
 
                 </tr>
 
               )}
+
 
             </tbody>
 
@@ -634,9 +818,13 @@ export default function Incidents() {
 
           <div className="feature-notice">
 
+
             <strong>
+
               Linked security events
+
             </strong>
+
 
             {detail.map(item => (
 
@@ -653,7 +841,11 @@ export default function Incidents() {
 
             {detail.length === 0 && (
 
-              <p>No linked events.</p>
+              <p>
+
+                No linked events.
+
+              </p>
 
             )}
 
@@ -661,17 +853,28 @@ export default function Incidents() {
             <div className="feature-toolbar">
 
               <button
+
                 type="button"
-                onClick={() => setDetail(null)}
+
+                onClick={() =>
+
+                  setDetail(null)
+
+                }
+
               >
+
                 Close details
+
               </button>
 
             </div>
 
+
           </div>
 
         )}
+
 
       </section>
 
@@ -691,7 +894,9 @@ export default function Incidents() {
           refreshKey={revision}
 
           onClose={() =>
+
             setLifecycleIncident(null)
+
           }
 
           onUpdated={nextStatus => {
@@ -732,7 +937,9 @@ export default function Incidents() {
           refreshKey={revision}
 
           onClose={() =>
+
             setTimelineIncident(null)
+
           }
 
         />
@@ -755,7 +962,9 @@ export default function Incidents() {
           refreshKey={revision}
 
           onClose={() =>
+
             setRiskIncident(null)
+
           }
 
         />
@@ -778,7 +987,9 @@ export default function Incidents() {
           refreshKey={revision}
 
           onClose={() =>
+
             setNotesIncident(null)
+
           }
 
           onSaved={() => {
@@ -792,9 +1003,12 @@ export default function Incidents() {
       )}
 
 
-      {/* Create manual incident */}
+      {/* ======================================
+          Create Manual Incident
+          ====================================== */}
 
       <section className="panel">
+
 
         <div className="panel-header">
 
@@ -803,8 +1017,10 @@ export default function Incidents() {
             <h3>Create Incident</h3>
 
             <p>
+
               Link existing security events for
               investigation. Firewall remains in dry-run.
+
             </p>
 
           </div>
@@ -813,8 +1029,11 @@ export default function Incidents() {
 
 
         <form
+
           onSubmit={event => void create(event)}
+
         >
+
 
           <div className="feature-form">
 
@@ -826,12 +1045,19 @@ export default function Incidents() {
               Title
 
               <input
+
                 required
+
                 maxLength={255}
+
                 value={title}
+
                 onChange={event =>
+
                   setTitle(event.target.value)
+
                 }
+
               />
 
             </label>
@@ -844,19 +1070,29 @@ export default function Incidents() {
               Severity
 
               <select
+
                 value={severity}
+
                 onChange={event =>
+
                   setSeverity(event.target.value)
+
                 }
+
               >
 
                 {severityLevels.map(value => (
 
                   <option
+
                     key={value}
+
                     value={value}
+
                   >
+
                     {value}
+
                   </option>
 
                 ))}
@@ -873,14 +1109,23 @@ export default function Incidents() {
               Risk score (0–100)
 
               <input
+
                 type="number"
+
                 min={0}
+
                 max={100}
+
                 required
+
                 value={risk}
+
                 onChange={event =>
+
                   setRisk(Number(event.target.value))
+
                 }
+
               />
 
             </label>
@@ -893,11 +1138,17 @@ export default function Incidents() {
               Description
 
               <textarea
+
                 maxLength={4000}
+
                 value={description}
+
                 onChange={event =>
+
                   setDescription(event.target.value)
+
                 }
+
               />
 
             </label>
@@ -907,10 +1158,15 @@ export default function Incidents() {
 
             <div className="wide">
 
+
               <p className="feature-muted">
+
                 Choose from the latest 100 security events
+
                 ({selected.length} selected)
+
               </p>
+
 
               <div className="event-picker">
 
@@ -919,8 +1175,11 @@ export default function Incidents() {
                   <label key={item.id}>
 
                     <input
+
                       type="checkbox"
+
                       checked={selected.includes(item.id)}
+
                       onChange={event =>
 
                         setSelected(value =>
@@ -930,13 +1189,17 @@ export default function Incidents() {
                             ? [...value, item.id]
 
                             : value.filter(
+
                                 id => id !== item.id,
+
                               ),
 
                         )
 
                       }
+
                     />
+
 
                     #{item.id} {item.title} ·{' '}
 
@@ -950,8 +1213,11 @@ export default function Incidents() {
                 {events.length === 0 && (
 
                   <p>
+
                     No events available. An incident can
+
                     be created without event links.
+
                   </p>
 
                 )}
@@ -959,6 +1225,7 @@ export default function Incidents() {
               </div>
 
             </div>
+
 
           </div>
 
@@ -968,19 +1235,28 @@ export default function Incidents() {
           <div className="feature-toolbar">
 
             <button
+
               type="submit"
+
               disabled={busy || !title.trim()}
+
             >
+
               {busy ? 'Saving...' : 'Create incident'}
+
             </button>
 
           </div>
 
+
         </form>
 
+
       </section>
+
 
     </div>
 
   )
+
 }
